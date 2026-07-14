@@ -32,7 +32,7 @@ Uses the [num2desc](https://github.com/GhanaNLP/num2desc) normalization logic.
 Two-stage pivot translation: **EN → Amharic (am) → {Twi (ak), Ewe (ee), Ga (gaa)}**
 
 Features:
-- `py-googletrans` fork with async concurrent requests
+- `py-googletrans` fork ([michsethowusu/py-googletrans](https://github.com/michsethowusu/py-googletrans)) with async concurrent requests
 - Fixed batch size (20 texts/batch), 10 concurrent batches
 - Auto-checkpoint every 100 waves (resume from where you left off)
 - Cooldown every 120 min (5–8 min pause) to avoid Google throttling
