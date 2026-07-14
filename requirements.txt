@@ -1,0 +1,5 @@
+pandas>=2.0
+datasets>=2.14
+huggingface_hub>=0.20
+num2words>=0.5
+py-googletrans @ git+https://github.com/ssut/py-googletrans.git
