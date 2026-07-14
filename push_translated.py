@@ -14,12 +14,13 @@ Usage:
 """
 
 import os
+import re
 import sys
 from pathlib import Path
 
 import pandas as pd
 from datasets import Dataset
-from huggingface_hub import HfApi
+from huggingface_hub import HfApi, hf_hub_download
 
 BASE_DIR = Path("/mnt/volume_d2wey28/projects/ghana-research-corpus")
 INPUT_PATH = BASE_DIR / "ghana_chat_processed" / "translations" / "translated_full.parquet"
@@ -27,6 +28,64 @@ LANG_CODES = {"ak": "Twi", "ee": "Ewe", "gaa": "Ga"}
 EN_COLS = ["text", "generated_question"]
 HF_TOKEN = os.environ.get("HF_TOKEN")
 api = HfApi()
+
+
+def merge_readme(repo_id: str, custom_readme: str) -> str:
+    """Download the auto-generated README (with configs/dataset_info),
+    extract its YAML metadata, and merge with our custom content."""
+    try:
+        path = hf_hub_download(repo_id, "README.md", repo_type="dataset", token=HF_TOKEN, force_download=True)
+        auto = Path(path).read_text()
+        m = re.match(r"^---\n(.*?)\n---\n?(.*)", auto, re.DOTALL)
+        if m:
+            auto_meta = m.group(1)
+            cm = re.match(r"^---\n(.*?)\n---\n?(.*)", custom_readme, re.DOTALL)
+            if cm:
+                custom_meta = cm.group(1)
+                custom_body = cm.group(2)
+                # Get top-level keys from auto metadata
+                auto_keys = set()
+                for line in auto_meta.split("\n"):
+                    if line and not line[0].isspace() and not line.startswith("-"):
+                        k = line.split(":")[0].strip()
+                        if k:
+                            auto_keys.add(k)
+                # Merge: auto fields first, then custom fields not in auto
+                # Need to capture multi-line values (indented lines after a key)
+                merged_lines = list(auto_meta.split("\n"))
+                custom_lines = custom_meta.split("\n")
+                i = 0
+                while i < len(custom_lines):
+                    line = custom_lines[i]
+                    if line and not line[0].isspace() and not line.startswith("-"):
+                        k = line.split(":")[0].strip()
+                        if k and k not in auto_keys:
+                            # Add this key and all its indented sub-lines
+                            merged_lines.append(line)
+                            i += 1
+                            while i < len(custom_lines) and (custom_lines[i].startswith(" ") or custom_lines[i].startswith("-")):
+                                merged_lines.append(custom_lines[i])
+                                i += 1
+                            continue
+                    i += 1
+                merged = "\n".join(merged_lines)
+                return f"---\n{merged}\n---\n{custom_body}"
+        return custom_readme
+    except Exception as e:
+        print(f"  Warning: could not merge README ({e})")
+        return custom_readme
+
+
+def upload_readme(repo_id: str, custom_readme: str):
+    """Upload README with preserved auto-generated metadata."""
+    merged = merge_readme(repo_id, custom_readme)
+    api.upload_file(
+        path_or_fileobj=merged.encode(),
+        path_in_repo="README.md",
+        repo_id=repo_id,
+        token=HF_TOKEN,
+        repo_type="dataset",
+    )
 
 
 def check_input():
@@ -222,13 +281,7 @@ def push_per_language(df: pd.DataFrame, lang_code: str, lang_name: str, meta_col
     dataset.push_to_hub(repo_id, token=HF_TOKEN)
 
     readme = readme_per_lang(lang_code, lang_name)
-    api.upload_file(
-        path_or_fileobj=readme.encode(),
-        path_in_repo="README.md",
-        repo_id=repo_id,
-        token=HF_TOKEN,
-        repo_type="dataset",
-    )
+    upload_readme(repo_id, readme)
     print(f"  Done: {repo_id}")
 
 
@@ -265,13 +318,7 @@ def push_multilingual(df: pd.DataFrame):
     dataset.push_to_hub(repo_id, token=HF_TOKEN)
 
     readme = readme_multilingual()
-    api.upload_file(
-        path_or_fileobj=readme.encode(),
-        path_in_repo="README.md",
-        repo_id=repo_id,
-        token=HF_TOKEN,
-        repo_type="dataset",
-    )
+    upload_readme(repo_id, readme)
     print(f"  Done: {repo_id}")
 
 
@@ -290,13 +337,7 @@ def push_english_base(df: pd.DataFrame, meta_cols: list):
     dataset.push_to_hub(repo_id, token=HF_TOKEN)
 
     readme = readme_english()
-    api.upload_file(
-        path_or_fileobj=readme.encode(),
-        path_in_repo="README.md",
-        repo_id=repo_id,
-        token=HF_TOKEN,
-        repo_type="dataset",
-    )
+    upload_readme(repo_id, readme)
     print(f"  Done: {repo_id}")
 
 
