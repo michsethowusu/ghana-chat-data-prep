@@ -26,7 +26,7 @@ INPUT_PARQUET = BASE_DIR / "ghana_chat_processed" / "base_cleaned.parquet"
 OUTPUT_DIR = BASE_DIR / "ghana_chat_processed" / "translations"
 
 BATCH_SIZE = 20
-MAX_CONCURRENT = 10
+MAX_CONCURRENT = 50
 CHECKPOINT_EVERY = 100
 MAX_RETRIES = 3
 RETRY_DELAY = 2
